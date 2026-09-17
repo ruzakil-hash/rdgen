@@ -478,12 +478,21 @@ jobs:
               Write-Host "Ingore the printer driver error."
           }
 
+      # RustDesk's own desktop/start-menu shortcut creation (src/platform/windows.rs
+      # get_custom_icon) looks for "data\flutter_assets\assets\icon.ico" next to the
+      # exe when is_custom_client() is true, and only sets the shortcut's IconLocation
+      # if that file exists - otherwise the shortcut falls back to Explorer's default
+      # icon instead of the exe's own embedded icon. Only icon.svg was ever written
+      # here (matches upstream rdgen), so exe-based installs got the stock RustDesk
+      # icon on the desktop even though the exe file itself, and the MSI (which uses
+      # its own separate WiX icon resource), looked correct.
       - name: icon stuff
         if: ${{ env.iconlink_url != 'false' }}
         continue-on-error: true
         run: |
           mv ./rustdesk/data/flutter_assets/assets/icon.svg ./rustdesk/data/flutter_assets/assets/icon.svg.bak
           magick ./res/icon.png ./rustdesk/data/flutter_assets/assets/icon.svg
+          cp ./res/icon.ico ./rustdesk/data/flutter_assets/assets/icon.ico
 
       - name: logo stuff
         if: ${{ env.logolink_url != 'false' }}
