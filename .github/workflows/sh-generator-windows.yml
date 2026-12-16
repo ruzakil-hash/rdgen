@@ -818,7 +818,7 @@ jobs:
         if: ${{ env.rdgen == 'true' }}
         uses: nick-fields/retry@v4
         with:
-          timeout_minutes: 10
+          timeout_minutes: 40  # fork: exe+msi upload to rust.kisuke.ru can take 10+ min
           max_attempts: 3
           retry_wait_seconds: 15
           shell: bash
