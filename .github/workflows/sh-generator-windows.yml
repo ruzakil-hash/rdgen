@@ -154,16 +154,26 @@ jobs:
           sed -i '/name = "rustdesk"/ {n; s/version = ".*"/version = "${{ inputs.app_version }}"/}' ./Cargo.lock
           grep '^version = ' ./Cargo.toml
 
+      # Fork: no continue-on-error, so a client that cannot self-update is never
+      # shipped silently; the patch comes from this fork, not from upstream master.
       - name: Apply allow_custom_update patch
-        continue-on-error: true
         if: ${{ env.update_public_key != '' }}
         shell: bash
         run: |
-          curl -sSL -o allow_custom_update.py https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/allow_custom_update.py
-          python3 allow_custom_update.py \
+          set -euo pipefail
+          curl -fsSL -o allow_custom_update.py https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/.github/patches/allow_custom_update.py
+          PY=$(command -v python3 || command -v python)
+          "$PY" allow_custom_update.py \
             --rustdesk-root . \
             --update-url "${{ env.downloadLink}}/api/version/latest" \
             --ed25519-public-key "${{ env.update_public_key }}"
+          # The patch script only warns when a substitution misses; check the result.
+          grep -qF '${{ env.downloadLink}}/api/version/latest' libs/hbb_common/src/lib.rs
+          grep -qF 'key_id: "custom-update"' src/update_metadata.rs
+          base=$(echo '${{ env.downloadLink}}' | sed -E 's#^(https?://[^/]+).*#\1#')
+          grep -qF "$base/rustdesk/rustdesk/releases/download/{release_id}/" src/updater/artifact.rs
+          if grep -A2 'pub fn check_software_update' src/common.rs | grep -q is_custom_client; then echo 'update check still disabled for custom clients'; exit 1; fi
+          echo "self-hosted update patch verified for $base"
 
       - name: Restore bridge files
         uses: actions/download-artifact@master
