@@ -175,6 +175,22 @@ jobs:
           if grep -A2 'pub fn check_software_update' src/common.rs | grep -q is_custom_client; then echo 'update check still disabled for custom clients'; exit 1; fi
           echo "self-hosted update patch verified for $base"
 
+      # Fork: open-source hbbs has no rendezvous key exchange. A client logged in
+      # to the API server (address book) sends its account token to hbbs and since
+      # 1.4.1 waits for that exchange first, failing with "Failed to secure tcp:
+      # deadline has elapsed" (rustdesk/rustdesk#17081, #16691). OSS hbbs ignores
+      # the token, so never send it there; the address book uses the API directly.
+      - name: Do not send the account token to open-source hbbs
+        shell: bash
+        run: |
+          set -euo pipefail
+          old='            (peer, "", key, token)'
+          new='            (peer, "", key, "")'
+          test "$(grep -cF "$old" src/client.rs)" = 1
+          sed -i "s|$old|$new|" src/client.rs
+          grep -qF "$new" src/client.rs
+          echo "account token no longer sent to hbbs"
+
       - name: Restore bridge files
         uses: actions/download-artifact@master
         with:
